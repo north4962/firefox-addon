@@ -1,0 +1,149 @@
+:root {
+  --bg: #ffffff;
+  --fg: #15141a;
+  --muted: #5b5b66;
+  --accent: #0061e0;
+  --border: #e0e0e6;
+  --hover: #f0f0f4;
+  --notice-bg: #fff4de;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2b2a33;
+    --fg: #fbfbfe;
+    --muted: #b0b0bc;
+    --accent: #00ddff;
+    --border: #52525e;
+    --hover: #3a3944;
+    --notice-bg: #4a3f22;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 360px;
+  padding: 10px 12px 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.notice {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--notice-bg);
+}
+.notice p { margin: 0 0 6px; }
+
+.section + .section {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+h2 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows.scroll {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.row { padding: 4px 0; }
+.row + .row { border-top: 1px dashed var(--border); }
+
+.tab-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.favicon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.favicon:not([src]) { visibility: hidden; }
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.title:hover:not(:disabled) { background: var(--hover); }
+.title:disabled { cursor: default; }
+
+.audible {
+  flex: none;
+  color: var(--accent);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.value {
+  width: 3.6em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mute {
+  flex: none;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  cursor: pointer;
+}
+.mute[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.limit { font-size: 11px; }
+
+.row.disabled .slider,
+.row.disabled .value { opacity: 0.4; pointer-events: none; }

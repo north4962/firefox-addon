@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>Tab Volume テストページ</title>
+  <script>
+    // ?engine を付けると拡張機能なしで engine.js を直接読み込む（ロジック単体の確認用）
+    if (new URLSearchParams(location.search).has("engine")) {
+      document.write('<script src="/engine.js"><\/script>');
+    }
+  </script>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; max-width: 760px; }
+    .case { border: 1px solid #ccc; border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+    .case h2 { font-size: 14px; margin: 0 0 4px; }
+    .vol { color: #666; font-size: 12px; font-family: monospace; }
+    iframe { width: 100%; height: 120px; border: 1px dashed #999; }
+    #manual { display: none; background: #eef; padding: 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Tab Volume テストページ</h1>
+  <p>各ケースを再生してからポップアップで音量を変える。期待する結果は括弧内。</p>
+
+  <div id="manual">
+    engine 単体モード: <input id="manualSlider" type="range" min="0" max="500" step="5" value="100">
+    <span id="manualValue">100%</span>
+  </div>
+
+  <div class="case">
+    <h2>1. 同一オリジン（Web Audio で 0〜500%）</h2>
+    <audio id="same" controls loop src="/tone.wav?f=330"></audio>
+  </div>
+
+  <div class="case">
+    <h2>2. クロスオリジン・CORS なし（element.volume で 0〜100%、超えると警告表示）</h2>
+    <audio id="cross" controls loop src="http://127.0.0.1:8765/tone.wav?f=392"></audio>
+  </div>
+
+  <div class="case">
+    <h2>3. クロスオリジン・crossorigin 属性 + CORS あり（Web Audio で 0〜500%）</h2>
+    <audio id="cors" controls loop crossorigin="anonymous" src="http://127.0.0.1:8765/tone.wav?f=440&amp;cors"></audio>
+  </div>
+
+  <div class="case">
+    <h2>4. 同一オリジン URL → クロスオリジンへリダイレクト（element.volume で 0〜100%、無音にならないこと）</h2>
+    <audio id="redirect" controls loop src="/redirect.wav?f=494"></audio>
+  </div>
+
+  <div class="case">
+    <h2>5. 2 秒後に動的追加（MutationObserver）</h2>
+    <div id="dynamic">追加待ち…</div>
+  </div>
+
+  <div class="case">
+    <h2>6. closed Shadow DOM 内の要素</h2>
+    <div id="shadow-host"></div>
+  </div>
+
+  <div class="case">
+    <h2>7. DOM に挿入しない new Audio()（play() フック）</h2>
+    <button id="detachedPlay" type="button">再生</button>
+    <button id="detachedPause" type="button">停止</button>
+  </div>
+
+  <div class="case">
+    <h2>8. クロスオリジン iframe 内の audio（all_frames）</h2>
+    <iframe id="frame" src="http://127.0.0.1:8765/frame.html"></iframe>
+  </div>
+
+  <div class="case">
+    <h2>9. ページ自身の Web Audio（OscillatorNode → ctx.destination、0〜500%）</h2>
+    <button id="oscStart" type="button">再生</button>
+    <button id="oscStop" type="button">停止（disconnect(destination) の確認）</button>
+  </div>
+
+  <div class="case">
+    <h2>10. ページ自身が createMediaElementSource した audio（二重に効かないこと、0〜500%）</h2>
+    <audio id="pageWa" controls loop src="/tone.wav?f=262"></audio>
+    <button id="pageWaRoute" type="button">ページの AudioContext に取り込む</button>
+  </div>
+
+  <div class="case">
+    <h2>ページから見える element.volume（サイトの音量 UI が壊れないことの確認。常にページが設定した値のまま）</h2>
+    <div id="volumes" class="vol"></div>
+  </div>
+
+  <script>
+    const engineMode = new URLSearchParams(location.search).has("engine");
+    if (engineMode) {
+      document.getElementById("frame").src += "?engine";
+      document.getElementById("manual").style.display = "block";
+      const s = document.getElementById("manualSlider");
+      s.addEventListener("input", () => {
+        document.getElementById("manualValue").textContent = s.value + "%";
+        document.dispatchEvent(new CustomEvent("tab-volume:set", { detail: Number(s.value) }));
+      });
+    }
+
+    // 5. 動的追加
+    setTimeout(() => {
+      const a = document.createElement("audio");
+      a.id = "dyn";
+      a.controls = true;
+      a.loop = true;
+      a.src = "/tone.wav?f=523";
+      const box = document.getElementById("dynamic");
+      box.textContent = "";
+      box.append(a);
+    }, 2000);
+
+    // 6. closed Shadow DOM
+    const root = document.getElementById("shadow-host").attachShadow({ mode: "closed" });
+    const sa = document.createElement("audio");
+    sa.controls = true;
+    sa.loop = true;
+    sa.src = "/tone.wav?f=587";
+    root.append(sa);
+    window.__shadowAudio = sa; // 確認用
+
+    // 7. DOM 外の Audio
+    const detached = new Audio("/tone.wav?f=659");
+    detached.loop = true;
+    window.__detachedAudio = detached; // 確認用
+    document.getElementById("detachedPlay").onclick = () => detached.play();
+    document.getElementById("detachedPause").onclick = () => detached.pause();
+
+    // 9. ページ自身の Web Audio
+    let pageCtx = null;
+    let osc = null;
+    let oscGain = null;
+    document.getElementById("oscStart").onclick = () => {
+      pageCtx ??= new AudioContext();
+      pageCtx.resume();
+      if (osc) return;
+      osc = pageCtx.createOscillator();
+      osc.frequency.value = 784;
+      oscGain = pageCtx.createGain();
+      oscGain.gain.value = 0.1;
+      osc.connect(oscGain).connect(pageCtx.destination);
+      osc.start();
+    };
+    document.getElementById("oscStop").onclick = () => {
+      if (!osc) return;
+      oscGain.disconnect(pageCtx.destination);
+      osc.stop();
+      osc = null;
+    };
+
+    // 10. ページ自身が createMediaElementSource
+    const pageWa = document.getElementById("pageWa");
+    document.getElementById("pageWaRoute").onclick = () => {
+      pageCtx ??= new AudioContext();
+      pageCtx.resume();
+      const src = pageCtx.createMediaElementSource(pageWa);
+      src.connect(pageCtx.destination);
+      document.getElementById("pageWaRoute").disabled = true;
+    };
+
+    // element.volume の表示
+    setInterval(() => {
+      const list = [
+        ["1 same", document.getElementById("same")],
+        ["2 cross", document.getElementById("cross")],
+        ["3 cors", document.getElementById("cors")],
+        ["4 redirect", document.getElementById("redirect")],
+        ["5 dynamic", document.getElementById("dyn")],
+        ["6 shadow", sa],
+        ["7 detached", detached],
+        ["10 pageWa", pageWa],
+      ];
+      document.getElementById("volumes").innerHTML = list
+        .map(([n, el]) => `${n}: ${el ? el.volume.toFixed(2) : "-"}`)
+        .join("<br>");
+    }, 500);
+  </script>
+</body>
+</html>

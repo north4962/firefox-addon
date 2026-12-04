@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>iframe</title>
+  <script>
+    if (new URLSearchParams(location.search).has("engine")) {
+      document.write('<script src="/engine.js"><\/script>');
+    }
+  </script>
+  <style>body { font: 13px system-ui, sans-serif; margin: 8px; }</style>
+</head>
+<body>
+  <p>iframe（127.0.0.1）内の同一オリジン音源（Web Audio で 0〜500%）</p>
+  <audio controls loop src="/tone.wav?f=698"></audio>
+</body>
+</html>
